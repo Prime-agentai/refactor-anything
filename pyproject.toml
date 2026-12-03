@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "refactor-anything"
-version = "0.1.0"
+version = "0.1.1"
 description = "Lock what your Python code does, let a coding agent refactor it, and prove nothing changed: record real calls, replay them after every edit, score the lock with mutants, and block Claude Code from stopping while behaviour differs. Zero dependencies."
 readme = "README.md"
 license = { text = "MIT" }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.1 (2026-12-03)
+
+Argument handling, found by probing the CLI with awkward values.
+
+- `check --timeout nan|inf` crashed with a traceback; `0`/negative reported "replay did not finish within -1s".
+  `--timeout` (also on `go`) must now be a finite number above 0.
+- `strength --jobs 0` was silently treated as the default and `--jobs -2` crashed; `--per-function 0` raised
+  ZeroDivisionError; `--memory-mb 0`/negative were ignored; `--min nan`, `--min -3` and `--min 150` were accepted
+  (so a `--min` gate could never fail, or always). All are now one-line argument errors.
+- `strength --module nosuch` / `--function nosuch` printed `0/0 mutants caught` and exited 0, and a `--min` gate on
+  zero mutants passed. Both now exit 2 with "no mutants were run".
+- `record --cap 0` recorded nothing and exited 0; `record mod:typo` did the same. Both are now errors.
+- Negative `--limit` and `go --rounds 0` are rejected.
+
 ## 0.1.0 (2026-11-24)
 
 First release.
