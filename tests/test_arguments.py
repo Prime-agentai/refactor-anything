@@ -62,3 +62,17 @@ def test_record_unknown_function_is_an_error(tmp_path: Path) -> None:
 def test_strength_filter_matching_nothing_is_an_error(locked: Path, flags: list[str]) -> None:
     """A typo must not read as `0/0 mutants caught` with exit 0 (a green --min gate on nothing)."""
     _clean_error(ra(locked, "strength", *flags), "no mutants were run")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no address-space limit on Windows")
+def test_strength_cap_the_code_cannot_live_in_is_an_error(tmp_path: Path) -> None:
+    """Under a cap the real code cannot fit in, every mutant dies and the score used to read 100%."""
+    files = {
+        "m.py": "def size(n):\n    return len(bytearray(n))\n\n\ndef add(a, b):\n    return a + b\n",
+        "run.py": "import m\nm.size(0)\nm.size(200_000_000)\nm.add(0, 0)\n",
+    }
+    root = make_project(tmp_path, files)
+    record(root, "m", cmd=("run.py",))
+    ok = ra(root, "strength")
+    assert ok.returncode == 0 and "67%" in ok.stdout, (ok.stdout, ok.stderr)  # the `add` survivor is real
+    _clean_error(ra(root, "strength", "--memory-mb", "64"), "does not fit in --memory-mb 64")

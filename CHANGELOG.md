@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 (2026-12-04)
+
+- `strength --memory-mb N` replayed the unmutated module without the cap, so a cap the real code cannot live in
+  killed every mutant and the lock read 100% (a lock that scored 67% at the default read 100% at `--memory-mb 64`).
+  The baseline now runs under the same cap; if it only fails because of the cap, `strength` exits 2 with
+  "does not fit in --memory-mb N".
+
 ## 0.1.1 (2026-12-03)
 
 Argument handling, found by probing the CLI with awkward values.

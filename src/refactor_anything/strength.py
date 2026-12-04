@@ -95,10 +95,17 @@ def run(root: Path, *, modules: list[str] | None = None, functions: set[str] | N
             continue
         is_pkg = path.name == "__init__.py"
         base_job = {"module": module, "filename": str(path), "package": is_pkg, "source": mutate.baseline(source)}
-        base = replay(lock, cases, mutant=base_job, python=python)
+        # The unmutated module must pass under the same memory cap the mutants get. Otherwise a
+        # cap the real code cannot live in kills every mutant and the score reads 100%.
+        base = replay(lock, cases, mutant=base_job, python=python, memory_mb=memory_mb)
         bad = [r for r in base.results if r["status"] != "pass"]
         if base.error or bad:
             why = base.error or f"{len(bad)} of {len(cases)} cases fail before any mutation ({bad[0].get('detail') or bad[0].get('diff')})"
+            if memory_mb < 2048:  # does it pass with the default cap? then the cap is the problem
+                again = replay(lock, cases, mutant=base_job, python=python)
+                if not again.error and all(r["status"] == "pass" for r in again.results):
+                    raise StrengthError(f"{module}: the unmutated module does not fit in --memory-mb {memory_mb} "
+                                        f"({why}); raise it, since every mutant would die of the cap and read as caught")
             raise StrengthError(f"{module}: the unmutated module does not pass its own lock: {why}. Run `check` first.")
         ms = ModuleStrength(module, info["file"], len(cases), base.seconds)
         quals: set[str] | None = None
