@@ -64,7 +64,7 @@ def test_strength_filter_matching_nothing_is_an_error(locked: Path, flags: list[
     _clean_error(ra(locked, "strength", *flags), "no mutants were run")
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="no address-space limit on Windows")
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="RLIMIT_AS is only enforced on Linux")
 def test_strength_cap_the_code_cannot_live_in_is_an_error(tmp_path: Path) -> None:
     """Under a cap the real code cannot fit in, every mutant dies and the score used to read 100%."""
     files = {
