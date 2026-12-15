@@ -164,9 +164,13 @@ def record(root: Path, targets: list[Target], command: list[str], *, cap: int = 
     metas, raw_cases = _read_raw(raw_dir)
     shutil.rmtree(raw_dir, ignore_errors=True)
     instrumented = [m for m in metas if m.get("meta") == "instrumented"]
-    if not instrumented and not lock.sources:
+    # A requested module that this run never imported and that no earlier run locked is a typo or a
+    # wrong import path. Saving it would park a dead target in the lock beside the real ones.
+    seen = {m["module"] for m in instrumented} | set(lock.sources)
+    missing = list(dict.fromkeys(t.module for t in targets if t.module not in seen))
+    if missing:
         raise RecordError(
-            "the command never imported " + ", ".join(t.module for t in targets) +
+            "the command never imported " + ", ".join(missing) +
             " (is it the import name? `python -m pytest` imports from the current directory, a bare `pytest` may not)")
 
     notes: dict[str, str] = {}

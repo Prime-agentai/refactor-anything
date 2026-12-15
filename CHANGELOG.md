@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 (2026-12-15)
+
+- `record <typo.module> -- cmd` on a project that already had a lock exited 0 and saved the dead target
+  into `lock.json`; only the very first record said "the command never imported ...". Found by recording
+  narrowpy with a mistyped module. Any requested module that neither this run nor an earlier one instrumented
+  is now refused (exit 2, nothing written), naming the modules that are wrong.
+
 ## 0.1.2 (2026-12-04)
 
 - `strength --memory-mb N` replayed the unmutated module without the cap, so a cap the real code cannot live in

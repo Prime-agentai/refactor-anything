@@ -292,3 +292,19 @@ def test_functions_returning_generators_and_iterators(tmp_path: Path) -> None:
     assert by_key["it:gen_of"]["expected"] == "yielded [2, 4]"
     # the map's items were filled in by re-running the original after recording
     assert by_key["it:map_of"]["expected"] == "yielded ['1', '2']" and by_key["it:map_of"]["actual"] == "yielded [\"'1'\", \"'2'\"]"
+
+
+def test_record_typo_module_beside_a_real_one_is_refused(tmp_path: Path) -> None:
+    # Found by recording narrowpy: `record narrowpy.nosuch` on top of an existing lock exited 0 and
+    # saved the dead target into lock.json; only the first record of a project said "never imported".
+    root = make_project(tmp_path)
+    record(root, "textkit")
+    lock_path = root / ".refactor-anything" / "lock.json"
+    before = json.loads(lock_path.read_text())
+    p = ra(root, "record", "textkit", "nosuchmodule", "--", sys.executable, "run_app.py")
+    assert p.returncode == 2 and "never imported nosuchmodule" in p.stderr
+    assert "textkit," not in p.stderr  # names only the module that is wrong
+    after = json.loads(lock_path.read_text())
+    assert after["targets"] == before["targets"]
+    p = ra(root, "record", "textkit", "--", sys.executable, "run_app.py")  # the real one still works
+    assert p.returncode == 0, p.stderr
