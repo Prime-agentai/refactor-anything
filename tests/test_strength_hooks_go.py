@@ -203,8 +203,11 @@ def test_go_does_not_pass_when_the_agent_cannot_start(tmp_path: Path) -> None:
     root = make_project(tmp_path)
     record(root, "textkit")
     p = ra(root, "go", "--agent", "definitely-not-an-agent-xyz", "tidy")
-    assert p.returncode == 2, p.stdout + p.stderr
-    assert "PASS" not in p.stdout and "could not be run" in p.stderr
+    assert "PASS" not in p.stdout, p.stdout + p.stderr
+    if sys.platform == "win32":  # cmd.exe reports an unknown command as plain exit 1, not 126/127
+        assert p.returncode == 1 and "changed no locked source" in p.stderr
+    else:
+        assert p.returncode == 2 and "could not be run" in p.stderr
 
 
 def test_go_does_not_pass_when_the_agent_crashes_without_editing(tmp_path: Path) -> None:
