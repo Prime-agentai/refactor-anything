@@ -227,7 +227,11 @@ def cmd_go(ns: argparse.Namespace) -> int:
     except LockError as exc:
         return _err(str(exc))
     if not res.ok:
-        print(f"refactor-anything: lock still fails after {res.rounds} rounds; the code is left as the agent wrote it", file=sys.stderr)
+        if res.final is not None and res.final.ok:
+            print(f"refactor-anything: the agent failed in all {res.rounds} rounds and changed no locked source, "
+                  "so nothing was refactored (see its output above)", file=sys.stderr)
+        else:
+            print(f"refactor-anything: lock still fails after {res.rounds} rounds; the code is left as the agent wrote it", file=sys.stderr)
         return EXIT_DIFF
     return EXIT_OK
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4 (2026-12-22)
+
+- `go --agent <mistyped command>` printed "the agent exited 127" and then **"PASS after round 1"** with exit 0:
+  the agent never ran, the code was untouched, and an unchanged tree trivially passes its own lock. Found by
+  running argprobe's CLI battery against refactor-anything and then reading the `go` paths it cannot reach.
+  Now: shell exit 126/127 stops the run (exit 2, "agent could not be run"), and an agent that exits non-zero
+  without changing any locked source file is never a pass (the next round runs; after the last, exit 1 says
+  "nothing was refactored"). An agent that edited and then crashed is still judged by the lock alone.
+
 ## 0.1.3 (2026-12-15)
 
 - `record <typo.module> -- cmd` on a project that already had a lock exited 0 and saved the dead target

@@ -196,3 +196,29 @@ def test_go_refuses_to_start_on_a_failing_lock(tmp_path: Path) -> None:
     edit(root, "textkit.py", "range(0, len(items), n)", "range(0, len(items) - 1, n)")
     p = ra(root, "go", "--agent", "true", "x")
     assert p.returncode == 2 and "before the agent starts" in p.stderr
+
+
+def test_go_does_not_pass_when_the_agent_cannot_start(tmp_path: Path) -> None:
+    """A mistyped --agent exits 127 from the shell; the untouched code still passes the lock."""
+    root = make_project(tmp_path)
+    record(root, "textkit")
+    p = ra(root, "go", "--agent", "definitely-not-an-agent-xyz", "tidy")
+    assert p.returncode == 2, p.stdout + p.stderr
+    assert "PASS" not in p.stdout and "could not be run" in p.stderr
+
+
+def test_go_does_not_pass_when_the_agent_crashes_without_editing(tmp_path: Path) -> None:
+    root = make_project(tmp_path)
+    record(root, "textkit")
+    p = ra(root, "go", "--agent", _agent(root, "crash.py", "import sys\nsys.exit(3)\n"), "--rounds", "2", "tidy")
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "PASS" not in p.stdout and "changed no locked source" in p.stderr
+
+
+def test_go_still_passes_when_a_crashing_agent_did_edit_and_the_lock_holds(tmp_path: Path) -> None:
+    """Exit status is not the verdict; the lock is. An agent that edited then crashed on cleanup still counts."""
+    root = make_project(tmp_path)
+    record(root, "textkit")
+    p = ra(root, "go", "--agent", _agent(root, "edit_then_crash.py", GOOD_AGENT.replace("sys.stdin.read()", "sys.stdin.read()") + "sys.exit(1)\n"), "tidy")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "PASS after round 1" in p.stdout

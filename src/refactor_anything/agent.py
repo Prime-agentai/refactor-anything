@@ -17,7 +17,7 @@ from typing import Callable
 
 from .engine import CheckResult, check
 from .hooks import self_command, summarize_failures
-from .store import DIR, Lock
+from .store import DIR, Lock, sha256_file
 
 
 class GoError(RuntimeError):
@@ -30,6 +30,17 @@ def fingerprint(root: Path) -> str:
     for p in sorted([base / "lock.json", *sorted((base / "cases").glob("*.jsonl"))]):
         h.update(p.name.encode() + b"\0")
         h.update(p.read_bytes() if p.exists() else b"<missing>")
+    return h.hexdigest()
+
+
+def source_fingerprint(root: Path) -> str:
+    """A hash of every locked module's source file as it is on disk right now."""
+    h = hashlib.sha256()
+    for module, info in sorted(Lock.load(root).sources.items()):
+        path = root / info["file"] if info.get("file") else None
+        h.update(module.encode() + b"\0")
+        digest = sha256_file(path) if path is not None else None
+        h.update((digest or "<missing>").encode() + b"\0")
     return h.hexdigest()
 
 
@@ -94,6 +105,7 @@ def go(root: Path, goal: str, *, agent: str = "claude", rounds: int = 3, model: 
         raise GoError("the lock does not pass before the agent starts: "
                       + (before.error or f"{len(before.failures)} failing cases") + ". Run `check` and fix that first.")
     fp = fingerprint(root)
+    src_fp = source_fingerprint(root)
     (root / DIR / "TASK.md").write_text(task_text(lock, goal, cmd), encoding="utf-8")
     session = str(uuid.uuid4())
     prompt = task_text(lock, goal, cmd)
@@ -114,6 +126,9 @@ def go(root: Path, goal: str, *, agent: str = "claude", rounds: int = 3, model: 
             echo(result.log[-1])
             continue
         result.log.append(f"round {n}: agent exited {proc.returncode}")
+        if proc.returncode in (126, 127) and isinstance(argv, str):
+            raise GoError(f"agent could not be run (the shell exited {proc.returncode}): "
+                          + ((proc.stdout or "").strip().splitlines() or ["no output"])[-1])
         if proc.returncode != 0:
             tail = "\n".join((proc.stdout or "").strip().splitlines()[-15:])
             echo(f"refactor-anything: round {n}: the agent exited {proc.returncode}" + (f"; its last output:\n{tail}" if tail else ""))
@@ -122,6 +137,13 @@ def go(root: Path, goal: str, *, agent: str = "claude", rounds: int = 3, model: 
                           "Restore it (git checkout -- .refactor-anything) and review the agent's code changes by hand.")
         res = check(root)
         result.final = res
+        now_fp = source_fingerprint(root)
+        if res.ok and proc.returncode != 0 and now_fp == src_fp:
+            # A crashed agent that touched no locked source leaves the lock passing, and "passing" would be
+            # read as "refactored". It is not a pass: nothing was done.
+            echo(f"refactor-anything: round {n}: the agent failed and changed no locked source; this is not a pass")
+            continue
+        src_fp = now_fp
         changed = ", ".join(res.changed) or "none"
         if res.ok:
             echo(f"refactor-anything: PASS after round {n}: {res.passed}/{res.total} recorded calls match "

@@ -60,3 +60,22 @@ Two features of the recorder were added because of this run:
   `map`, not the items in it.
 - **Locking exceptions raised during fill.** `grouper(..., incomplete="strict")` raises part-way
   through the `zip`. Until that exception was locked, `strict=True` → `False` survived.
+
+## Probed from outside with argprobe (2026-12-22, 0.1.3 -> 0.1.4)
+
+[argprobe 0.2.0](https://github.com/Prime-agentai/argprobe) (our own black-box argument checker), run against
+`python3 -m refactor_anything` with and without a real lock in the working directory (`--cwd`, `--fill`):
+48 option probes, 0 errors, 0 warnings. The 0.1.1 argument fixes hold. What it cannot reach is behaviour behind
+a valid argument, so the `go` paths were read and driven by hand:
+
+```console
+$ refactor-anything go --agent /nonexistent/agent --rounds 1 tidy        # 0.1.3
+refactor-anything: round 1: the agent exited 127; its last output:
+/bin/sh: 1: /nonexistent/agent: not found
+refactor-anything: PASS after round 1: 6/6 recorded calls match (locked modules changed: none)     # exit 0
+```
+
+The agent never ran, so the untouched code passed its own lock and the loop called that a refactor. 0.1.4 stops
+with exit 2 for a command the shell cannot run, and never counts a non-zero agent that edited no locked source
+as a pass (`tests/test_strength_hooks_go.py`: 2 tests fail on 0.1.3; a third guards that an agent which edited and
+then crashed is still judged by the lock alone).
