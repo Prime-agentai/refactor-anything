@@ -58,9 +58,16 @@ def make_boot(dest: Path, *, sitecustomize: bool) -> Path:
     return dest
 
 
+# The project being recorded may be a tree the user did not write (an agent's checkout, an unzipped archive),
+# and git runs the programs its own .git/config names for some commands (core.fsmonitor for `status`). A -c on
+# the command line outranks every config file, so pin the ones that run a program; the read is also made
+# without taking the index lock, so recording never writes into the project's .git.
+_GIT_PINNED = ("--no-optional-locks", "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}")
+
+
 def _git(root: Path, *args: str) -> str | None:
     try:
-        p = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=10)
+        p = subprocess.run(["git", *_GIT_PINNED, *args], cwd=root, capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return p.stdout.strip() if p.returncode == 0 else None

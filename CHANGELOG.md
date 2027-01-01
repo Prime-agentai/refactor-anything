@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.5 (2027-01-01)
+
+- `record` ran a program named by the project's own `.git/config`. To store the commit and whether the tree is
+  dirty it runs `git status --porcelain` in the project root, and git runs `core.fsmonitor` for `status`. On a tree
+  you did not write (an agent's checkout, an unzipped archive) that config can point at any script: with
+  `core.fsmonitor` set to a script that writes a file, recording the project wrote the file. Found by reproducing
+  the class in Repomix's GHSA-4p5g-gh74-q524 (its own fix, 1.18.1) against our tools. Every git call now carries
+  `-c core.fsmonitor=false -c core.hooksPath=<devnull>` (a command-line `-c` outranks every config file) and
+  `--no-optional-locks`, so recording also no longer writes the index inside the project's `.git`.
+  `tests/test_untrusted_git_config.py`: the canary test fails on 0.1.4 (source stashed) and passes now; a second
+  test keeps the recorded `commit` and `dirty` values correct. `record` still runs the command you give it, as before.
+
 ## 0.1.4 (2026-12-22)
 
 - `go --agent <mistyped command>` printed "the agent exited 127" and then **"PASS after round 1"** with exit 0:
